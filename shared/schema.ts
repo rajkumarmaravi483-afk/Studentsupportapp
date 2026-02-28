@@ -10,6 +10,12 @@ export const admin = pgTable("admin", {
   password: text("password").notNull(),
 });
 
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  password: text("password").notNull(),
+});
+
 export const classes = pgTable("classes", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(), 
@@ -84,6 +90,7 @@ export const notesRelations = relations(notes, ({ one }) => ({
 
 // Schemas
 export const insertAdminSchema = createInsertSchema(admin).omit({ id: true });
+export const insertUserSchema = createInsertSchema(users).omit({ id: true });
 export const insertClassSchema = createInsertSchema(classes).omit({ id: true });
 export const insertSubjectSchema = createInsertSchema(subjects).omit({ id: true });
 export const insertChapterSchema = createInsertSchema(chapters).omit({ id: true });
@@ -92,6 +99,7 @@ export const insertNoteSchema = createInsertSchema(notes).omit({ id: true });
 
 // Types
 export type Admin = typeof admin.$inferSelect;
+export type User = typeof users.$inferSelect;
 export type Class = typeof classes.$inferSelect;
 export type Subject = typeof subjects.$inferSelect;
 export type Chapter = typeof chapters.$inferSelect;
@@ -99,6 +107,7 @@ export type Question = typeof questions.$inferSelect;
 export type Note = typeof notes.$inferSelect;
 
 export type InsertAdmin = z.infer<typeof insertAdminSchema>;
+export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertClass = z.infer<typeof insertClassSchema>;
 export type InsertSubject = z.infer<typeof insertSubjectSchema>;
 export type InsertChapter = z.infer<typeof insertChapterSchema>;

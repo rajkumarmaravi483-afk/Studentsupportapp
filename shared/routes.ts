@@ -41,6 +41,24 @@ export const api = {
         401: errorSchemas.unauthorized,
       },
     },
+    userLogin: {
+      method: 'POST' as const,
+      path: '/api/auth/user/login' as const,
+      input: z.object({ username: z.string(), password: z.string() }),
+      responses: {
+        200: z.object({ message: z.string(), user: z.object({ id: z.number(), username: z.string() }) }),
+        401: errorSchemas.unauthorized,
+      },
+    },
+    userSignup: {
+      method: 'POST' as const,
+      path: '/api/auth/user/signup' as const,
+      input: z.object({ username: z.string(), password: z.string() }),
+      responses: {
+        201: z.object({ message: z.string(), user: z.object({ id: z.number(), username: z.string() }) }),
+        400: errorSchemas.validation,
+      },
+    },
   },
   classes: {
     list: {

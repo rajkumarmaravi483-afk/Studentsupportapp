@@ -42,6 +42,7 @@ export async function registerRoutes(
       }
 
       (req.session as any).userId = adminUser.id;
+      (req.session as any).isAdmin = true;
       res.status(200).json({ message: "Logged in", user: { id: adminUser.id, username: adminUser.username } });
     } catch (err) {
       if (err instanceof z.ZodError) {
@@ -61,9 +62,41 @@ export async function registerRoutes(
     if (!(req.session as any).userId) {
       return res.status(401).json({ message: "Unauthorized" });
     }
-    const adminUser = await storage.getAdminByUsername("admin"); // Assumes single admin
-    if (!adminUser) return res.status(401).json({ message: "Unauthorized" });
-    res.status(200).json({ id: adminUser.id, username: adminUser.username });
+    const userId = (req.session as any).userId;
+    const isAdmin = (req.session as any).isAdmin;
+
+    if (isAdmin) {
+      const adminUser = await storage.getAdminByUsername("admin");
+      if (!adminUser) return res.status(401).json({ message: "Unauthorized" });
+      return res.status(200).json({ id: adminUser.id, username: adminUser.username });
+    } else {
+      // Logic for regular user if needed, but for now we focus on admin control
+      res.status(200).json({ id: userId, username: "student" });
+    }
+  });
+
+  app.post(api.auth.userLogin.path, async (req, res) => {
+    try {
+      const input = api.auth.userLogin.input.parse(req.body);
+      const user = await storage.getUserByUsername(input.username);
+      if (!user || !bcrypt.compareSync(input.password, user.password)) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+      (req.session as any).userId = user.id;
+      (req.session as any).isAdmin = false;
+      res.status(200).json({ message: "Logged in", user: { id: user.id, username: user.username } });
+    } catch (e: any) { res.status(400).json({ message: e.message }); }
+  });
+
+  app.post(api.auth.userSignup.path, async (req, res) => {
+    try {
+      const input = api.auth.userSignup.input.parse(req.body);
+      const existing = await storage.getUserByUsername(input.username);
+      if (existing) return res.status(400).json({ message: "Username exists" });
+      const hashedPassword = bcrypt.hashSync(input.password, 10);
+      const user = await storage.createUser({ username: input.username, password: hashedPassword });
+      res.status(201).json({ message: "Created", user: { id: user.id, username: user.username } });
+    } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
   // Auth Middleware
@@ -74,13 +107,20 @@ export async function registerRoutes(
     next();
   };
 
+  const requireAdmin = (req: any, res: any, next: any) => {
+    if (!req.session.userId || !req.session.isAdmin) {
+      return res.status(401).json({ message: "Admin access required" });
+    }
+    next();
+  };
+
   // API Endpoints
   app.get(api.classes.list.path, async (req, res) => {
     const data = await storage.getClasses();
     res.json(data);
   });
 
-  app.post(api.classes.create.path, requireAuth, async (req, res) => {
+  app.post(api.classes.create.path, requireAdmin, async (req, res) => {
     try {
       const input = api.classes.create.input.parse(req.body);
       const data = await storage.createClass(input);
@@ -88,7 +128,7 @@ export async function registerRoutes(
     } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
-  app.delete(api.classes.delete.path, requireAuth, async (req, res) => {
+  app.delete(api.classes.delete.path, requireAdmin, async (req, res) => {
     await storage.deleteClass(Number(req.params.id));
     res.status(204).end();
   });
@@ -98,7 +138,7 @@ export async function registerRoutes(
     res.json(data);
   });
 
-  app.post(api.subjects.create.path, requireAuth, async (req, res) => {
+  app.post(api.subjects.create.path, requireAdmin, async (req, res) => {
     try {
       const input = api.subjects.create.input.parse(req.body);
       const data = await storage.createSubject({ ...input, classId: Number(req.params.classId) });
@@ -106,7 +146,7 @@ export async function registerRoutes(
     } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
-  app.delete(api.subjects.delete.path, requireAuth, async (req, res) => {
+  app.delete(api.subjects.delete.path, requireAdmin, async (req, res) => {
     await storage.deleteSubject(Number(req.params.id));
     res.status(204).end();
   });
@@ -122,7 +162,7 @@ export async function registerRoutes(
     res.json(data);
   });
 
-  app.post(api.chapters.create.path, requireAuth, async (req, res) => {
+  app.post(api.chapters.create.path, requireAdmin, async (req, res) => {
     try {
       const input = api.chapters.create.input.parse(req.body);
       const data = await storage.createChapter({ ...input, subjectId: Number(req.params.subjectId) });
@@ -130,7 +170,7 @@ export async function registerRoutes(
     } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
-  app.delete(api.chapters.delete.path, requireAuth, async (req, res) => {
+  app.delete(api.chapters.delete.path, requireAdmin, async (req, res) => {
     await storage.deleteChapter(Number(req.params.id));
     res.status(204).end();
   });
@@ -140,7 +180,7 @@ export async function registerRoutes(
     res.json(data);
   });
 
-  app.post(api.questions.create.path, requireAuth, async (req, res) => {
+  app.post(api.questions.create.path, requireAdmin, async (req, res) => {
     try {
       const input = api.questions.create.input.parse(req.body);
       const data = await storage.createQuestion({ ...input, chapterId: Number(req.params.chapterId) });
@@ -148,7 +188,7 @@ export async function registerRoutes(
     } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
-  app.delete(api.questions.delete.path, requireAuth, async (req, res) => {
+  app.delete(api.questions.delete.path, requireAdmin, async (req, res) => {
     await storage.deleteQuestion(Number(req.params.id));
     res.status(204).end();
   });
@@ -158,7 +198,7 @@ export async function registerRoutes(
     res.json(data);
   });
 
-  app.post(api.notes.create.path, requireAuth, async (req, res) => {
+  app.post(api.notes.create.path, requireAdmin, async (req, res) => {
     try {
       const input = api.notes.create.input.parse(req.body);
       const data = await storage.createNote({ ...input, chapterId: Number(req.params.chapterId) });
@@ -166,7 +206,7 @@ export async function registerRoutes(
     } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
-  app.delete(api.notes.delete.path, requireAuth, async (req, res) => {
+  app.delete(api.notes.delete.path, requireAdmin, async (req, res) => {
     await storage.deleteNote(Number(req.params.id));
     res.status(204).end();
   });

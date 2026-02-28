@@ -10,6 +10,7 @@ import { SubjectPage } from "./pages/subject-page";
 import { ChapterPage } from "./pages/chapter-page";
 
 import { AdminLogin } from "./pages/admin/login";
+import { StudentLogin } from "./pages/student/login";
 import { AdminDashboard } from "./pages/admin/dashboard";
 import { AdminManageSubjects } from "./pages/admin/manage-subjects";
 import { AdminManageChapters } from "./pages/admin/manage-chapters";
@@ -25,6 +26,7 @@ function Router() {
       <Route path="/class/:id">{(params) => <ClassPage id={params.id} />}</Route>
       <Route path="/subject/:id">{(params) => <SubjectPage id={params.id} />}</Route>
       <Route path="/chapter/:id">{(params) => <ChapterPage id={params.id} />}</Route>
+      <Route path="/login" component={StudentLogin} />
 
       {/* Admin Routes */}
       <Route path="/admin" component={AdminLogin} />

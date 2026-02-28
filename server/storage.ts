@@ -14,6 +14,10 @@ export interface IStorage {
   // Admin
   getAdminByUsername(username: string): Promise<Admin | undefined>;
   createAdmin(user: InsertAdmin): Promise<Admin>;
+
+  // Users
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
   
   // Classes
   getClasses(): Promise<Class[]>;
@@ -49,6 +53,15 @@ export class DatabaseStorage implements IStorage {
   }
   async createAdmin(user: InsertAdmin): Promise<Admin> {
     const [created] = await db.insert(admin).values(user).returning();
+    return created;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
+  }
+  async createUser(user: InsertUser): Promise<User> {
+    const [created] = await db.insert(users).values(user).returning();
     return created;
   }
   
